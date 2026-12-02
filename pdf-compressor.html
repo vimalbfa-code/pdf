@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Shrink PDF</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #e9eef3;
+  --surface: #f8fafc;
+  --ink: #12203a;
+  --ink-soft: #4b5b75;
+  --line: #c4cfdb;
+  --accent: #ffbf2e;
+  --accent-ink: #12203a;
+  --good: #1c7a52;
+  --bad: #b3341f;
+  --track: #d5dee8;
+  --display: "Bricolage Grotesque", "Avenir Next", "Segoe UI", sans-serif;
+  --body: "Instrument Sans", "Segoe UI", system-ui, sans-serif;
+  box-sizing: border-box;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f1829; --surface: #172338; --ink: #e8eef8; --ink-soft: #9fb0c9;
+    --line: #2c3c58; --accent: #ffbf2e; --accent-ink: #12203a;
+    --good: #5fd39d; --bad: #ff8d78; --track: #243452;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1829; --surface: #172338; --ink: #e8eef8; --ink-soft: #9fb0c9;
+  --line: #2c3c58; --accent: #ffbf2e; --accent-ink: #12203a;
+  --good: #5fd39d; --bad: #ff8d78; --track: #243452;
+  color-scheme: dark;
+}
+html { scroll-padding-top: env(safe-area-inset-top, 0px); }
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font-family: var(--body); font-size: 16px; line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+main { max-width: 760px; margin: 0 auto; padding: 56px 20px 72px; }
+h1 {
+  font-family: var(--display); font-weight: 700; font-size: clamp(2.4rem, 7vw, 3.8rem);
+  line-height: 1.02; letter-spacing: -0.03em; margin: 0 0 14px;
+}
+.lede { color: var(--ink-soft); max-width: 52ch; margin: 0 0 36px; font-size: 1.05rem; }
+h2 { font-family: var(--display); font-size: 1.05rem; font-weight: 700; margin: 0 0 12px; letter-spacing: -0.01em; }
+
+.levels { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 28px; }
+.level { position: relative; }
+.level input { position: absolute; opacity: 0; inset: 0; cursor: pointer; margin: 0; }
+.level label {
+  display: block; height: 100%; padding: 14px 14px 13px; border: 1.5px solid var(--line);
+  border-radius: 10px; background: var(--surface); cursor: pointer;
+}
+.level .name { font-weight: 600; display: block; }
+.level .desc { color: var(--ink-soft); font-size: 0.88rem; display: block; margin-top: 2px; }
+.level input:checked + label { border-color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink); }
+.level input:focus-visible + label { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+.drop {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+  gap: 6px; min-height: 190px; padding: 28px 20px; border: 2px dashed var(--ink-soft);
+  border-radius: 14px; background: var(--surface); cursor: pointer;
+  transition: background .15s, border-color .15s;
+}
+.drop:hover, .drop.over { border-color: var(--ink); background: color-mix(in srgb, var(--accent) 22%, var(--surface)); }
+.drop:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.drop strong { font-family: var(--display); font-size: 1.35rem; letter-spacing: -0.01em; }
+.drop span { color: var(--ink-soft); font-size: 0.95rem; }
+
+.btn {
+  font: 600 1rem var(--body); border: 0; border-radius: 9px; padding: 12px 20px; cursor: pointer;
+  background: var(--accent); color: var(--accent-ink);
+}
+.btn:hover:not(:disabled) { filter: brightness(0.96); }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+.btn:focus-visible, .link:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.btn.quiet { background: transparent; color: var(--ink); border: 1.5px solid var(--line); padding: 8px 14px; font-size: .9rem; }
+.btn.quiet:hover:not(:disabled) { border-color: var(--ink); filter: none; }
+
+.actions { display: flex; gap: 12px; align-items: center; margin: 20px 0 8px; flex-wrap: wrap; }
+.actions .total { color: var(--ink-soft); font-size: .95rem; margin-left: auto; }
+
+.list { list-style: none; padding: 0; margin: 16px 0 0; display: grid; gap: 10px; }
+.item { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+.row { display: flex; align-items: baseline; gap: 12px; }
+.fname { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1; }
+.sizes { font-variant-numeric: tabular-nums; color: var(--ink-soft); font-size: .92rem; white-space: nowrap; }
+.sizes b { color: var(--ink); font-weight: 600; }
+.bar { height: 10px; border-radius: 5px; background: var(--track); margin: 10px 0 8px; overflow: hidden; }
+.bar > i { display: block; height: 100%; width: 100%; background: var(--ink); border-radius: 5px; transition: width .5s cubic-bezier(.2,.8,.2,1); }
+.bar.working > i { background: var(--accent); transition: width .2s linear; }
+.foot { display: flex; align-items: center; gap: 12px; font-size: .9rem; color: var(--ink-soft); min-height: 34px; }
+.foot .saved { color: var(--good); font-weight: 600; }
+.foot .err { color: var(--bad); }
+.foot .spacer { flex: 1; }
+.link { background: none; border: 0; color: var(--ink-soft); cursor: pointer; font: inherit; text-decoration: underline; padding: 4px; }
+a.btn { text-decoration: none; display: inline-block; }
+
+.note { margin-top: 36px; padding-top: 18px; border-top: 1px solid var(--line); color: var(--ink-soft); font-size: .9rem; max-width: 62ch; }
+.note p { margin: 0 0 8px; }
+.theme { position: fixed; right: 14px; top: calc(env(safe-area-inset-top, 0px) + 12px); }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg); }
+.theme { z-index: 11; }
+@media (max-width: 560px) {
+  .levels { grid-template-columns: 1fr; }
+  .row { flex-direction: column; gap: 2px; }
+  .actions .total { margin-left: 0; width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) { .bar > i, .drop { transition: none; } }
+</style>
+</head>
+<body>
+<button class="btn quiet theme" id="theme" type="button" aria-label="Toggle light and dark theme">Theme</button>
+<main>
+  <h1>Make your PDFs smaller.</h1>
+  <p class="lede">Pick how much to shrink, add your files, and download the lighter copies. Everything runs in your browser, so your files are never uploaded.</p>
+
+  <h2>Compression level</h2>
+  <div class="levels" role="radiogroup" aria-label="Compression level">
+    <div class="level">
+      <input type="radio" name="level" id="lv-light" value="light">
+      <label for="lv-light"><span class="name">Light</span><span class="desc">Best quality, modest savings</span></label>
+    </div>
+    <div class="level">
+      <input type="radio" name="level" id="lv-balanced" value="balanced" checked>
+      <label for="lv-balanced"><span class="name">Balanced</span><span class="desc">Good quality, good savings</span></label>
+    </div>
+    <div class="level">
+      <input type="radio" name="level" id="lv-strong" value="strong">
+      <label for="lv-strong"><span class="name">Strong</span><span class="desc">Smallest file, lower quality</span></label>
+    </div>
+  </div>
+
+  <div class="drop" id="drop" tabindex="0" role="button" aria-label="Choose PDF files">
+    <strong>Drop PDFs here</strong>
+    <span>or click to choose files</span>
+  </div>
+  <input type="file" id="file" accept="application/pdf,.pdf" multiple hidden>
+
+  <div class="actions" id="actions" hidden>
+    <button class="btn" id="go" type="button">Compress</button>
+    <button class="btn quiet" id="clear" type="button">Clear all</button>
+    <span class="total" id="total"></span>
+  </div>
+
+  <ul class="list" id="list"></ul>
+
+  <div class="note">
+    <p>Compression redraws each page as an optimised image. That gives big savings on scans and photo-heavy files, but text in the compressed copy can’t be selected or searched.</p>
+    <p>If a file can’t be made smaller, the tool keeps your original.</p>
+  </div>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+(function () {
+  var LEVELS = {
+    light:    { dpi: 150, quality: 0.8 },
+    balanced: { dpi: 110, quality: 0.6 },
+    strong:   { dpi: 72,  quality: 0.4 }
+  };
+  var MAX_PIXELS = 14e6;
+  var items = [];
+  var nextId = 1;
+  var busy = false;
+
+  var $ = function (id) { return document.getElementById(id); };
+  var drop = $('drop'), fileInput = $('file'), list = $('list'), actions = $('actions'),
+      goBtn = $('go'), clearBtn = $('clear'), totalEl = $('total');
+
+  if (window.pdfjsLib) {
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  }
+
+  function fmt(n) {
+    if (n < 1024) return n + ' B';
+    if (n < 1048576) return (n / 1024).toFixed(n < 10240 ? 1 : 0) + ' KB';
+    return (n / 1048576).toFixed(n < 10485760 ? 2 : 1) + ' MB';
+  }
+  function level() { return LEVELS[document.querySelector('input[name=level]:checked').value]; }
+
+  function addFiles(fileList) {
+    if (busy) return;
+    var pdfs = Array.prototype.filter.call(fileList, function (f) {
+      return f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
+    });
+    if (!pdfs.length) return;
+    items = items.filter(function (i) {
+      if (i.status === 'done' || i.status === 'error') {
+        if (i.url) URL.revokeObjectURL(i.url);
+        return false;
+      }
+      return true;
+    });
+    pdfs.forEach(function (f) {
+      items.push({ id: nextId++, file: f, status: 'ready', progress: 0, blob: null, newSize: 0, message: '' });
+    });
+    render();
+  }
+
+  function render() {
+    actions.hidden = items.length === 0;
+    list.textContent = '';
+    items.forEach(function (it) {
+      var li = document.createElement('li'); li.className = 'item';
+
+      var row = document.createElement('div'); row.className = 'row';
+      var name = document.createElement('span'); name.className = 'fname'; name.textContent = it.file.name; name.title = it.file.name;
+      var sizes = document.createElement('span'); sizes.className = 'sizes';
+      if (it.status === 'done') {
+        sizes.innerHTML = fmt(it.file.size) + ' \u2192 <b>' + fmt(it.newSize) + '</b>';
+      } else {
+        sizes.textContent = fmt(it.file.size);
+      }
+      row.appendChild(name); row.appendChild(sizes);
+
+      var bar = document.createElement('div'); bar.className = 'bar' + (it.status === 'working' ? ' working' : '');
+      var fill = document.createElement('i');
+      var pct = 100;
+      if (it.status === 'working') pct = Math.max(3, Math.round(it.progress * 100));
+      if (it.status === 'done') pct = Math.max(2, Math.round(it.newSize / it.file.size * 100));
+      fill.style.width = pct + '%';
+      bar.appendChild(fill);
+
+      var foot = document.createElement('div'); foot.className = 'foot';
+      var msg = document.createElement('span');
+      if (it.status === 'ready') msg.textContent = 'Ready to compress';
+      if (it.status === 'working') msg.textContent = 'Compressing\u2026 ' + Math.round(it.progress * 100) + '%';
+      if (it.status === 'error') { msg.className = 'err'; msg.textContent = it.message; }
+      if (it.status === 'done') {
+        var saved = Math.round((1 - it.newSize / it.file.size) * 100);
+        if (it.kept) { msg.textContent = it.message; }
+        else { msg.className = 'saved'; msg.textContent = saved + '% smaller'; }
+      }
+      var sp = document.createElement('span'); sp.className = 'spacer';
+      foot.appendChild(msg); foot.appendChild(sp);
+
+      if (it.status === 'done' && it.blob) {
+        var dlBtn = document.createElement('button'); dlBtn.type = 'button'; dlBtn.className = 'btn'; dlBtn.textContent = 'Download';
+        dlBtn.addEventListener('click', function () { saveFile(it, dlBtn); });
+        foot.appendChild(dlBtn);
+      }
+      if (it.status !== 'working') {
+        var rm = document.createElement('button'); rm.type = 'button'; rm.className = 'link'; rm.textContent = 'Remove';
+        rm.addEventListener('click', function () { removeItem(it.id); });
+        foot.appendChild(rm);
+      }
+
+      li.appendChild(row); li.appendChild(bar); li.appendChild(foot);
+      list.appendChild(li);
+    });
+
+    var done = items.filter(function (i) { return i.status === 'done'; });
+    var before = done.reduce(function (s, i) { return s + i.file.size; }, 0);
+    var after = done.reduce(function (s, i) { return s + i.newSize; }, 0);
+    totalEl.textContent = done.length && before ? 'Total saved: ' + fmt(before - after) + ' (' + Math.round((1 - after / before) * 100) + '%)' : '';
+    var anyDone = done.length > 0;
+    goBtn.textContent = anyDone ? 'Compress again' : 'Compress';
+    goBtn.disabled = busy || items.length === 0;
+    clearBtn.disabled = busy;
+  }
+
+  var dl = null;
+  try {
+    if (window.claude && window.claude.use) {
+      window.claude.use('downloads').then(function (d) { dl = d; }, function () { dl = null; });
+    }
+  } catch (e) { dl = null; }
+
+  function saveFile(it, btn) {
+    var filename = it.kept ? it.file.name : it.file.name.replace(/\.pdf$/i, '') + '-compressed.pdf';
+    if (!dl) {
+      var href = URL.createObjectURL(it.blob);
+      var link = document.createElement('a');
+      link.href = href; link.download = filename;
+      document.body.appendChild(link); link.click(); document.body.removeChild(link);
+      setTimeout(function () { URL.revokeObjectURL(href); }, 4000);
+      btn.textContent = 'Saved';
+      return;
+    }
+    dl.save({ filename: filename, data: it.blob }).then(function () {
+      btn.textContent = 'Saved';
+    }, function (err) {
+      if (err && err.code === 'declined') return;
+      if (err && err.code === 'host_unavailable') { btn.textContent = 'Open in a browser to save'; btn.disabled = true; return; }
+      btn.textContent = 'Couldn\u2019t save. Try again';
+    });
+  }
+
+  function removeItem(id) {
+    items = items.filter(function (i) {
+      if (i.id === id && i.url) URL.revokeObjectURL(i.url);
+      return i.id !== id;
+    });
+    render();
+  }
+
+  async function compressOne(it, opts) {
+    var buf = await it.file.arrayBuffer();
+    var pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+    var JsPDF = window.jspdf.jsPDF;
+    var doc = null;
+    for (var p = 1; p <= pdf.numPages; p++) {
+      var page = await pdf.getPage(p);
+      var base = page.getViewport({ scale: 1 });
+      var scale = opts.dpi / 72;
+      if (base.width * base.height * scale * scale > MAX_PIXELS) {
+        scale = Math.sqrt(MAX_PIXELS / (base.width * base.height));
+      }
+      var vp = page.getViewport({ scale: scale });
+      var canvas = document.createElement('canvas');
+      canvas.width = Math.ceil(vp.width); canvas.height = Math.ceil(vp.height);
+      var ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+      await page.render({ canvasContext: ctx, viewport: vp }).promise;
+      var data = canvas.toDataURL('image/jpeg', opts.quality);
+      var w = base.width, h = base.height, orient = w > h ? 'l' : 'p';
+      if (!doc) doc = new JsPDF({ unit: 'pt', format: [w, h], orientation: orient, compress: true });
+      else doc.addPage([w, h], orient);
+      doc.addImage(data, 'JPEG', 0, 0, w, h, undefined, 'FAST');
+      canvas.width = 0; canvas.height = 0;
+      page.cleanup();
+      it.progress = p / pdf.numPages;
+      render();
+    }
+    pdf.destroy();
+    return doc.output('blob');
+  }
+
+  async function run() {
+    if (busy) return;
+    busy = true;
+    var opts = level();
+    for (var i = 0; i < items.length; i++) {
+      var it = items[i];
+      if (it.url) { URL.revokeObjectURL(it.url); it.url = null; }
+      it.status = 'working'; it.progress = 0; it.kept = false; it.blob = null;
+      render();
+      try {
+        var blob = await compressOne(it, opts);
+        if (blob.size >= it.file.size) {
+          it.blob = it.file; it.newSize = it.file.size; it.kept = true;
+          it.message = 'Already well optimised. Original kept.';
+        } else {
+          it.blob = blob; it.newSize = blob.size;
+        }
+        it.url = URL.createObjectURL(it.blob);
+        it.status = 'done';
+      } catch (e) {
+        it.status = 'error';
+        it.message = (e && e.name === 'PasswordException')
+          ? 'This PDF is password-protected. Remove the password and try again.'
+          : 'Couldn\u2019t read this file. Check that it\u2019s a valid PDF.';
+      }
+      render();
+    }
+    busy = false;
+    render();
+  }
+
+  drop.addEventListener('click', function () { fileInput.click(); });
+  drop.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInput.click(); } });
+  fileInput.addEventListener('change', function () { addFiles(fileInput.files); fileInput.value = ''; });
+  ['dragenter', 'dragover'].forEach(function (ev) {
+    drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.add('over'); });
+  });
+  ['dragleave', 'drop'].forEach(function (ev) {
+    drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.remove('over'); });
+  });
+  drop.addEventListener('drop', function (e) { addFiles(e.dataTransfer.files); });
+  goBtn.addEventListener('click', run);
+  clearBtn.addEventListener('click', function () {
+    items.forEach(function (i) { if (i.url) URL.revokeObjectURL(i.url); });
+    items = []; render();
+  });
+
+  $('theme').addEventListener('click', function () {
+    var root = document.documentElement;
+    var dark = root.getAttribute('data-theme') === 'dark' ||
+      (!root.getAttribute('data-theme') && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    root.setAttribute('data-theme', dark ? 'light' : 'dark');
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
